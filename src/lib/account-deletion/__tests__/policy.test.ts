@@ -7,14 +7,20 @@ import {
   type CaptainDeletionPolicy,
 } from "../policy";
 
-const complete: CaptainDeletionPolicy = {
+const complete: CaptainDeletionPolicy = CAPTAIN_DELETION_POLICY;
+const undecided: CaptainDeletionPolicy = {
   ...CAPTAIN_DELETION_POLICY,
-  categories: { ...CAPTAIN_DELETION_POLICY.categories, identityDocuments: "DELETE" },
+  categories: { ...CAPTAIN_DELETION_POLICY.categories, identityDocuments: null },
 };
 
 describe("captain deletion policy", () => {
-  it("is not ready while identity documents are undecided (Q7)", () => {
-    const r = assertPolicyReady(CAPTAIN_DELETION_POLICY);
+  it("the shipped policy is complete (Q7: documents deleted at purge)", () => {
+    expect(CAPTAIN_DELETION_POLICY.categories.identityDocuments).toBe("DELETE");
+    expect(assertPolicyReady(CAPTAIN_DELETION_POLICY).ready).toBe(true);
+  });
+
+  it("is not ready while identity documents are undecided", () => {
+    const r = assertPolicyReady(undecided);
     expect(r.ready).toBe(false);
     expect(r.missing).toEqual(["categories.identityDocuments"]);
   });
@@ -39,7 +45,7 @@ describe("captain deletion policy", () => {
       "PURGE_DISABLED",
       "POLICY_VERSION_NOT_APPROVED",
     ]);
-    expect(canPurge(CAPTAIN_DELETION_POLICY, env).reasons).toEqual(["POLICY_INCOMPLETE"]);
+    expect(canPurge(undecided, env).reasons).toEqual(["POLICY_INCOMPLETE"]);
     expect(
       canPurge(complete, { ...env, ACCOUNT_DELETION_APPROVED_POLICY_VERSION: "old" }).allowed
     ).toBe(false);

@@ -45,12 +45,12 @@ export const REQUIRED_POLICY_KEYS = [
 ] as const;
 
 export const CAPTAIN_DELETION_POLICY: CaptainDeletionPolicy = {
-  version: "2026-12-v1",
+  version: "2026-12-v2",
   gracePeriodDays: 30,
   // Same answer as the market: no refund after completion, so no hold.
   postCompletionHoldDays: 0,
   categories: {
-    identityDocuments: null, // Q7: UNANSWERED. Blocks any captain purge.
+    identityDocuments: "DELETE", // Q7, answered by the owner: deleted at purge
     bankDetails: "DELETE",
     payoutBankSnapshot: "RETAIN",
     charterMedia: "DELETE",
