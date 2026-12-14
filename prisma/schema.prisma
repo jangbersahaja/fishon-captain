@@ -63,6 +63,86 @@ model User {
   referralReceived         Referral?                @relation("InviteeReferral")
   referralEarnings         ReferralEarning[]        @relation("ReferralEarnings")
   referredById             String?                  // Quick lookup: who referred this user
+
+  // Account deletion (see .kiro/specs/account-deletion)
+  accountStatus            AccountStatus            @default(ACTIVE)
+  deletionRequestedAt      DateTime?
+  deletionScheduledFor     DateTime?
+  deletedAt                DateTime?
+  sessionVersion           Int                      @default(0) // bump to invalidate JWT sessions
+
+  @@index([accountStatus])
+}
+
+// Account deletion lifecycle of a User
+enum AccountStatus {
+  ACTIVE
+  PENDING_DELETION
+  DELETED
+}
+
+enum AccountDeletionStatus {
+  PENDING              // in the grace period
+  AWAITING_RESOLUTION  // grace over; blocked by open items or by policy approval
+  PROCESSING           // worker holds the lease
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+enum AccountDeletionOutcome {
+  ANONYMIZED
+  HARD_DELETED
+}
+
+/// One row per deletion request. userId is a plain string (no FK) so the row
+/// survives a hard delete of the User. Holds no personal data except the userId
+/// and an optional keyed email hash.
+model AccountDeletionRequest {
+  id                    String                  @id @default(cuid())
+  userId                String
+  userRole              String // snapshot: CAPTAIN | CREW
+  status                AccountDeletionStatus   @default(PENDING)
+  source                String // WEB | MOBILE | PUBLIC_PAGE
+  reason                String?                 @db.VarChar(500)
+  idempotencyKey        String                  @unique
+  requestedAt           DateTime                @default(now())
+  scheduledFor          DateTime
+  cancelledAt           DateTime?
+  completedAt           DateTime?
+  outcome               AccountDeletionOutcome?
+  policyVersion         String?
+  blockers              Json? // { codes: string[], counts: Record<string, number> }, no PII
+  postponedNoticeSentAt DateTime?
+  lastCheckedAt         DateTime?
+  attemptCount          Int                     @default(0)
+  lastErrorCode         String?                 @db.VarChar(100)
+  leaseUntil            DateTime?
+  pendingCleanup        Json? // blob URLs / token revocations still to retry
+  emailHash             String?                 @db.VarChar(64)
+  // Charters this request switched off. Cancelling turns back on only these.
+  deactivatedCharterIds String[]                @default([])
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+
+  @@index([status, scheduledFor])
+  @@index([userId])
+  @@map("account_deletion_requests")
+}
+
+/// Emailed confirmation code for account deletion. Stored as an HMAC hash in
+/// its own table so it never overwrites a pending login or password-reset OTP.
+model AccountDeletionCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String    @db.VarChar(64)
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@map("account_deletion_codes")
 }
 
 /// Google Calendar integration settings for a user
