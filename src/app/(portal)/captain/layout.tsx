@@ -1,5 +1,6 @@
 "use client";
 
+import AccountDeletionBanner from "@/components/captain/AccountDeletionBanner";
 import { GroupHeader } from "@/components/navigation/GroupHeader";
 import { MobileBottomNav } from "@/components/navigation/MobileBottomNav";
 import { NavigationDrawer } from "@/components/navigation/NavigationDrawer";
@@ -39,6 +40,7 @@ function CaptainLayoutInner({ children }: { children: React.ReactNode }) {
 
         {/* Main Content */}
         <main className="flex-1 w-full h-full overflow-y-auto pb-18 bg-slate-50/60 md:pb-0">
+          <AccountDeletionBanner />
           {children}
         </main>
         {/* Mobile Spacer */}

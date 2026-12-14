@@ -26,7 +26,7 @@ function appUrl(): string {
   );
 }
 
-const settingsLink = () => `${appUrl()}/captain/settings`;
+const settingsLink = () => `${appUrl()}/captain/settings/delete`;
 
 function formatDate(d: Date): string {
   return d.toLocaleDateString("en-MY", {
