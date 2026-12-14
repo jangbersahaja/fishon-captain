@@ -46,6 +46,10 @@ vi.mock("@/server/drafts", () => ({
     safeParse: (v: unknown) => ({ success: true, data: v as unknown }),
   },
 }));
+// The pending-deletion guard reads User; these tests are about drafts, so it is off here.
+vi.mock("@/lib/account-deletion/guards", () => ({
+  pendingDeletionResponse: async () => null,
+}));
 vi.mock("@/lib/prisma", () => {
   const charterDraft = {
     findUnique: vi.fn() as unknown as Mock,
