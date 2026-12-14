@@ -1,3 +1,4 @@
+import { pendingDeletionResponse } from "@/lib/account-deletion/guards";
 import { getEffectiveUserId } from "@/lib/adminBypass";
 import authOptions from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -68,6 +69,13 @@ export async function PATCH(
       );
     }
 
+    // A pending deletion keeps the charter off: reactivating it would undo
+    // the request. Admins acting on a user's behalf are not blocked.
+    const requesterRole = (session.user as { role?: string }).role;
+    if (isActive && requesterRole !== "ADMIN" && requesterRole !== "STAFF") {
+      const blocked = await pendingDeletionResponse(effectiveUserId);
+      if (blocked) return blocked;
+    }
     // Prevent unnecessary updates
     if (charter.isActive === isActive) {
       return NextResponse.json({

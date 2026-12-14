@@ -1,3 +1,4 @@
+import { pendingDeletionResponse } from "@/lib/account-deletion/guards";
 import authOptions from "@/lib/auth";
 import { applySecurityHeaders } from "@/lib/headers";
 import { prisma } from "@/lib/prisma";
@@ -65,6 +66,11 @@ export async function PATCH(
       );
     }
 
+    // A pending deletion keeps the charter off (admins are not blocked).
+    if (isActive && !isAdmin && charter.ownerId) {
+      const blocked = await pendingDeletionResponse(charter.ownerId);
+      if (blocked) return blocked;
+    }
     // Update charter status
     const updatedCharter = await prisma.charter.update({
       where: { id: charterId },
