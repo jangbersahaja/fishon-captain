@@ -92,6 +92,17 @@ async function sendEmail(options: EmailOptions): Promise<boolean> {
   }
 }
 
+/**
+ * Send an already-rendered HTML email. Returns false when sending failed (it is
+ * true when SMTP is not configured, as for every other email here). Used by the
+ * account-deletion emails, which render their own HTML.
+ */
+export async function sendTransactionalEmail(
+  options: EmailOptions
+): Promise<boolean> {
+  return sendEmail(options);
+}
+
 // ============================================================================
 // CHARTER REGISTRATION & ONBOARDING
 // ============================================================================

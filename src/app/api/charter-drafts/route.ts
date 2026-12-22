@@ -1,3 +1,4 @@
+import { pendingDeletionResponse } from "@/lib/account-deletion/guards";
 import { getEffectiveUserId } from "@/lib/adminBypass";
 import authOptions from "@/lib/auth";
 import { applySecurityHeaders } from "@/lib/headers";
@@ -72,6 +73,9 @@ export async function POST(req: Request) {
       NextResponse.json({ error: "unauthorized", requestId }, { status: 401 })
     );
 
+  // No new drafts while the account is pending deletion.
+  const pendingBlock = await pendingDeletionResponse(effectiveUserId);
+  if (pendingBlock) return pendingBlock;
   // If admin bypass, require password
   if (adminUserId) {
     let password: string | undefined;

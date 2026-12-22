@@ -1,3 +1,4 @@
+import { pendingDeletionResponse } from "@/lib/account-deletion/guards";
 import authOptions from "@/lib/auth";
 import { validateBankingInfo } from "@/lib/banking-validation";
 import { decrypt, encrypt } from "@/lib/encryption";
@@ -221,6 +222,9 @@ export async function POST(req: Request) {
   // Handle banking information update with encryption and validation
   if (!touched && data.banking && typeof data.banking === "object") {
     const banking = data.banking;
+    // Bank details are frozen while a deletion is pending.
+    const blocked = await pendingDeletionResponse(userId);
+    if (blocked) return blocked;
 
     // Validate banking information
     const validation = validateBankingInfo({

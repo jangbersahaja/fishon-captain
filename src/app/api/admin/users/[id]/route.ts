@@ -7,8 +7,12 @@ import { NextRequest, NextResponse } from "next/server";
 
 /**
  * DELETE /api/admin/users/[id]
- * Delete a user and all related data
- * Only accessible by ADMIN role
+ * Delete a user and the data that only exists for them.
+ * Only accessible by ADMIN role.
+ *
+ * Financial records are never deleted here: a user with any Payout or
+ * ReferralEarning row is refused with 409 and the counts, and must go through
+ * the account-deletion flow, which anonymizes instead.
  */
 export async function DELETE(
   req: NextRequest,
@@ -59,6 +63,31 @@ export async function DELETE(
         NextResponse.json(
           { error: "Cannot delete your own account" },
           { status: 403 }
+        )
+      );
+    }
+
+    // Financial records are kept. Refuse before changing anything.
+    const [payouts, referralEarnings] = await Promise.all([
+      prisma.payout.count({ where: { ownerId: id } }),
+      prisma.referralEarning.count({ where: { earnerId: id } }),
+    ]);
+    if (payouts > 0 || referralEarnings > 0) {
+      logger.warn("user_deletion_blocked_by_financial_records", {
+        adminId: session.user.id,
+        targetUserId: user.id,
+        payouts,
+        referralEarnings,
+      });
+      return applySecurityHeaders(
+        NextResponse.json(
+          {
+            error:
+              "This user has payout or referral earning records, which must be kept. Use the account deletion process (anonymize) instead.",
+            code: "HAS_FINANCIAL_RECORDS",
+            dependents: { payouts, referralEarnings },
+          },
+          { status: 409 }
         )
       );
     }
@@ -136,7 +165,11 @@ export async function DELETE(
             await tx.trip.delete({ where: { id: trip.id } });
           }
 
-          // Delete charter draft if exists
+          // Delete charter draft if exists. Its notes first: DraftNote has
+          // no cascade, so the drafts cannot go while notes still point at them.
+          await tx.draftNote.deleteMany({
+            where: { draft: { charterId: charter.id } },
+          });
           await tx.charterDraft.deleteMany({
             where: { charterId: charter.id },
           });
@@ -160,13 +193,16 @@ export async function DELETE(
       // Delete user-owned data
       await tx.charterMedia.deleteMany({ where: { ownerId: id } });
       await tx.captainVideo.deleteMany({ where: { ownerId: id } });
+      // Notes before drafts (no cascade): notes on this user's drafts, then
+      // notes this user wrote on anyone's drafts, then the drafts.
+      await tx.draftNote.deleteMany({
+        where: { OR: [{ draft: { userId: id } }, { authorId: id }] },
+      });
       await tx.charterDraft.deleteMany({ where: { userId: id } });
-      await tx.draftNote.deleteMany({ where: { authorId: id } });
       await tx.captainVerification.deleteMany({ where: { userId: id } });
       await tx.passwordHistory.deleteMany({ where: { userId: id } });
       await tx.notification.deleteMany({ where: { userId: id } });
       await tx.notificationPreferences.deleteMany({ where: { userId: id } });
-      await tx.payout.deleteMany({ where: { ownerId: id } });
       await tx.messageDismissal.deleteMany({ where: { userId: id } });
 
       // Delete crew profile if exists

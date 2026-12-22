@@ -33,6 +33,10 @@ declare global {
   var __prismaMock_finalize: PrismaMock;
 }
 
+// The pending-deletion guard reads User; these tests are about drafts, so it is off here.
+vi.mock("@/lib/account-deletion/guards", () => ({
+  pendingDeletionResponse: async () => null,
+}));
 vi.mock("@/lib/prisma", () => {
   const prisma: PrismaMock = {
     charterDraft: {

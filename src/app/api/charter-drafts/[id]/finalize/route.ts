@@ -1,3 +1,4 @@
+import { pendingDeletionResponse } from "@/lib/account-deletion/guards";
 import { getEffectiveUserId } from "@/lib/adminBypass";
 import authOptions from "@/lib/auth";
 import { applySecurityHeaders } from "@/lib/headers";
@@ -37,6 +38,9 @@ export async function POST(
     );
   }
   const userId = effectiveUserId;
+  // No new or updated listings while the account is pending deletion.
+  const pendingBlock = await pendingDeletionResponse(userId);
+  if (pendingBlock) return pendingBlock;
   // Rate limit: 5 finalize attempts per minute per user (use effective user for rate limiting)
   const rl = await rateLimit({
     key: `finalize:${userId}`,

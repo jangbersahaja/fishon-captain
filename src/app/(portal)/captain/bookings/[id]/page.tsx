@@ -88,9 +88,11 @@ export default async function BookingDetailsPage({
     redirect("/captain");
   }
 
-  // Captain's active charters
+  // All of the captain's charters. Inactive ones are included on purpose:
+  // existing bookings must stay visible and manageable (e.g. while the owner's
+  // account is pending deletion, or after an admin locks a charter).
   const charters = await prisma.charter.findMany({
-    where: { captainId: captain.id, isActive: true },
+    where: { captainId: captain.id },
     select: { id: true, name: true },
   });
   const charterIds = charters.map((c) => c.id);

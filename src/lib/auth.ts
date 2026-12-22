@@ -1,3 +1,4 @@
+import { applySessionGuard, stampSessionClaims } from "@/lib/auth/session-guard";
 import { env } from "@/lib/env"; // triggers validation early
 import { prisma } from "@/lib/prisma";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
@@ -53,9 +54,14 @@ providers.push(
           name: true,
           passwordHash: true,
           emailVerified: true,
+          accountStatus: true,
         },
       });
       if (!user?.passwordHash) return null; // user exists but only via OAuth
+
+      // A deleted account can never sign in. PENDING_DELETION can, so the
+      // owner can cancel the deletion and handle open bookings.
+      if (user.accountStatus === "DELETED") return null;
 
       // Check if email is verified
       if (!user.emailVerified) {
@@ -97,14 +103,22 @@ export const authOptions: NextAuthOptions = {
         try {
           const u = await prisma.user.findUnique({
             where: { id: (user as { id: string }).id },
-            select: { role: true },
+            select: { role: true, accountStatus: true, sessionVersion: true },
           });
           if (u?.role) (token as { role?: string }).role = u.role;
+          if (u) stampSessionClaims(token, u);
         } catch {}
+        return token;
       }
-      return token;
+      // Later calls: re-check the account at most every 5 minutes.
+      return applySessionGuard(token);
     },
     async session({ session, token }) {
+      // Revoked (account deleted or sessions invalidated): return a session
+      // with no user, so every `session?.user?.id` check treats it as signed out.
+      if ((token as { revoked?: boolean }).revoked) {
+        return { expires: session.expires } as typeof session;
+      }
       const userId = (token as { id?: string }).id;
       if (userId) {
         (session.user as { id?: string }).id = userId;
@@ -135,6 +149,18 @@ export const authOptions: NextAuthOptions = {
     },
     async signIn({ user, account, profile }) {
       const start = Date.now();
+      // A deleted account can never sign in (the email is tombstoned, but be explicit).
+      if (user?.id) {
+        try {
+          const status = await prisma.user.findUnique({
+            where: { id: user.id },
+            select: { accountStatus: true },
+          });
+          if (status?.accountStatus === "DELETED") return false;
+        } catch {
+          // fail open: a lookup error must not block sign-in
+        }
+      }
       const context = {
         evt: "signIn",
         provider: account?.provider,

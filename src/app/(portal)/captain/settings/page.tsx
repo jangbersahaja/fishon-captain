@@ -3,6 +3,8 @@ import OAuthAccountLinking from "@/components/captain/OAuthAccountLinking";
 import PasswordManagement from "@/components/captain/PasswordManagement";
 import { PWASettings } from "@/components/pwa";
 import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
 import authOptions from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
@@ -98,6 +100,28 @@ export default async function CaptainSettingsPage({ searchParams }: PageProps) {
         </div>
         <PWASettings />
       </div>
+
+      {/* Danger zone. Hidden in admin mode: it always acts on the signed-in
+          user, never on the captain being viewed. */}
+      {!isAdminMode && (
+        <>
+          <Separator />
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight text-red-700">
+                Delete account
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Permanently delete your account and personal data. You have 30
+                days to change your mind.
+              </p>
+            </div>
+            <Button asChild variant="outline">
+              <Link href="/captain/settings/delete">Delete my account</Link>
+            </Button>
+          </div>
+        </>
+      )}
 
       <Separator />
 
