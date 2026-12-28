@@ -73,6 +73,11 @@ export async function POST(req: Request) {
     const sanitized = originalName.replace(/[^\w\d.-]/g, "_").slice(0, 200);
     const timestamp = Date.now();
     const charterId = typeof charterIdRaw === "string" ? charterIdRaw : null;
+    // `charterId` becomes part of a storage path below, so it must look like an
+    // id and nothing else (no slashes, dots or other path tricks).
+    if (charterId !== null && !/^[A-Za-z0-9_-]{1,64}$/.test(charterId)) {
+      return NextResponse.json({ error: "invalid_charter_id" }, { status: 400 });
+    }
 
     // Detect video files for transcoding
     // Support mobile formats: 3gp (Android), m4v (iOS), and other common formats

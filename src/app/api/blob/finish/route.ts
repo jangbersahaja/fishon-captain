@@ -1,6 +1,7 @@
 // POST /api/blob/finish
 // Accepts multipart/form-data with fields matching FinishFormSchema plus thumbnail file.
 import authOptions from "@/lib/auth";
+import { isOwnBlobUrl } from "@/lib/blob-url";
 import { prisma } from "@/lib/prisma";
 import { FinishFormSchema, validateThumbFile } from "@/lib/schemas/video";
 import { put } from "@vercel/blob";
@@ -75,6 +76,27 @@ export async function POST(req: NextRequest) {
       { error: "invalid_finish_payload", issues: parsed.error.flatten() },
       { status: 400 }
     );
+  }
+
+  // The URL and key come from the client. Accept only a file on our own blob
+  // host whose path is exactly the key, before ffprobe ever opens the URL.
+  if (!isOwnBlobUrl(parsed.data.videoUrl, parsed.data.blobKey)) {
+    return NextResponse.json({ error: "invalid_video_url" }, { status: 400 });
+  }
+
+  // A video can only be attached to a charter the caller owns.
+  if (parsed.data.charterId) {
+    const charter = await prisma.charter.findUnique({
+      where: { id: parsed.data.charterId },
+      select: { ownerId: true, captain: { select: { userId: true } } },
+    });
+    if (
+      !charter ||
+      (charter.ownerId !== sessionUserId &&
+        charter.captain?.userId !== sessionUserId)
+    ) {
+      return NextResponse.json({ error: "charter_not_found" }, { status: 404 });
+    }
   }
 
   // Server-side probe fallback if width/height missing AND we have external worker (or want accurate bypass)

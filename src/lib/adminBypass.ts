@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 // Centralized admin bypass logic for all admin impersonation actions
 // Usage: getEffectiveUserId({ session, query })
 
@@ -24,9 +25,17 @@ export function getEffectiveUserId({
 export async function verifyAdminBypassPassword(
   input: string
 ): Promise<boolean> {
-  // Replace with your own secure password check (env var, hash, etc)
-  const required = process.env.ADMIN_BYPASS_PASSWORD || "fishon2025";
-  return input === required;
+  // Fail closed: with no ADMIN_BYPASS_PASSWORD configured, nobody can bypass.
+  // There is deliberately no default value, because a default in the repo is a
+  // password everyone can read.
+  const required = process.env.ADMIN_BYPASS_PASSWORD;
+  if (!required || typeof input !== "string" || input.length === 0) {
+    return false;
+  }
+  const a = Buffer.from(input);
+  const b = Buffer.from(required);
+  // Constant-time compare (lengths must match first, or timingSafeEqual throws).
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 // Usage: await verifyAdminBypassPassword(passwordInput)
