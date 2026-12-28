@@ -84,7 +84,11 @@ export async function POST(
       const draft = await tx.charterDraft.findUnique({
         where: { id: draftId },
       });
-      if (!draft) {
+      // A draft can only be finalized by its owner. `userId` is already the
+      // acting user (the target user when an admin impersonates), so this also
+      // holds for the admin bypass. Answer 404, not 403, so draft ids cannot
+      // be probed.
+      if (!draft || draft.userId !== userId) {
         throw { status: 404, error: "not_found" };
       }
       if (draft.charterId || draft.status !== "DRAFT") {

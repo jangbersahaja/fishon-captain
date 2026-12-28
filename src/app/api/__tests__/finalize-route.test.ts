@@ -84,6 +84,7 @@ describe("POST /api/charter-drafts/[id]/finalize", () => {
     const prisma = (globalThis as SafeGlobal).__prismaMock_finalize;
     prisma.charterDraft.findUnique.mockResolvedValue({
       id: "d1",
+      userId: "u1",
       charterId: null,
       status: "DRAFT",
       data: {
@@ -174,6 +175,7 @@ describe("POST /api/charter-drafts/[id]/finalize", () => {
     const prisma = (globalThis as SafeGlobal).__prismaMock_finalize;
     prisma.charterDraft.findUnique.mockResolvedValue({
       id: "d2",
+      userId: "u1",
       charterId: "c-existing",
       status: "SUBMITTED",
       data: {},
@@ -188,5 +190,34 @@ describe("POST /api/charter-drafts/[id]/finalize", () => {
     expect(res.status).toBe(409);
     const json = await res.json();
     expect(json.error).toBe("already_submitted");
+  });
+
+  it("returns 404 when the draft belongs to someone else", async () => {
+    (getServerSession as unknown as Mock).mockResolvedValue({
+      user: { id: "u1" },
+    });
+    const prisma = (globalThis as SafeGlobal).__prismaMock_finalize;
+    prisma.charterDraft.findUnique.mockResolvedValue({
+      id: "d3",
+      userId: "someone-else",
+      charterId: null,
+      status: "DRAFT",
+      data: { charterName: "Not yours" },
+    });
+    const req = new Request("http://x", {
+      method: "POST",
+      body: JSON.stringify({ media: { images: [{ name: "a", url: "https://x/a.jpg" }] } }),
+      headers: { "content-type": "application/json" },
+    });
+    const nextLike = req as unknown as import("next/server").NextRequest;
+    const ctx = { params: Promise.resolve({ id: "d3" }) } as {
+      params: Promise<{ id: string }>;
+    };
+    const res = await POST(nextLike, ctx);
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toBe("not_found");
+    // nothing was created for the caller
+    expect(prisma.charter.create).not.toHaveBeenCalled();
+    expect(prisma.charterDraft.update).not.toHaveBeenCalled();
   });
 });
